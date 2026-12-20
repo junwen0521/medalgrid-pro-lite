@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MedalGrid Pro — Live Achievement, Stats &amp; Toast Queue Playground</title>
+<style>
+  :root { --bg:#0b0f17; --panel:#131926; --panel2:#192233; --border:#263248; --text:#e6edf7; --muted:#8ea0bc; --accent:#38bdf8; --ok:#34d399; --warn:#fbbf24; --err:#f87171; --gold:#f5c542; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif; background:radial-gradient(circle at 15% 0%, #152238 0%, var(--bg) 55%); color:var(--text); min-height:100vh; padding:20px; }
+  .wrap { max-width:1400px; margin:0 auto; }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding:16px 20px; background:var(--panel); border:1px solid var(--border); border-radius:12px; margin-bottom:16px; }
+  h1 { font-size:22px; } h1 span { color:var(--gold); }
+  .sub { color:var(--muted); font-size:13px; margin-top:4px; }
+  .cta a { display:inline-block; padding:8px 14px; border-radius:8px; text-decoration:none; font-weight:600; font-size:13px; margin-left:8px; }
+  .cta .buy { background:var(--gold); color:#1a1405; } .cta .lite { background:var(--panel2); color:var(--text); border:1px solid var(--border); }
+  .grid { display:grid; grid-template-columns: 280px 1fr 320px; gap:14px; }
+  @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:14px; }
+  .panel h2 { font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin-bottom:10px; }
+  button { background:var(--panel2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; cursor:pointer; font-size:13px; }
+  button:hover { border-color:var(--accent); }
+  .triggers button { display:block; width:100%; margin-bottom:7px; text-align:left; }
+  .stat { display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed var(--border); font-size:13px; }
+  .stat b { color:var(--accent); font-variant-numeric: tabular-nums; }
+  .stat small { color:var(--muted); }
+  .ach { padding:9px 10px; border:1px solid var(--border); border-radius:9px; margin-bottom:8px; background:var(--panel2); }
+  .ach.unlocked { border-color:#6b5a1e; background:linear-gradient(90deg,#2a2410,var(--panel2)); }
+  .ach .row { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .ach .t { font-weight:600; font-size:14px; }
+  .ach .d { color:var(--muted); font-size:12px; margin:3px 0 6px; }
+  .bar { height:8px; background:#0b1220; border-radius:4px; overflow:hidden; position:relative; }
+  .bar i { display:block; height:100%; background:linear-gradient(90deg,#38bdf8,#818cf8); transition:width .35s ease; }
+  .ach.unlocked .bar i { background:linear-gradient(90deg,#f5c542,#f59e0b); }
+  .tiers { display:flex; gap:5px; margin-top:6px; flex-wrap:wrap; }
+  .tier { font-size:11px; padding:2px 7px; border-radius:10px; border:1px solid var(--border); color:var(--muted); }
+  .tier.on.bronze { color:#f0b27a; border-color:#b87333; } .tier.on.silver { color:#e5e7eb; border-color:#9ca3af; }
+  .tier.on.gold { color:#fde68a; border-color:#f5c542; } .tier.on.platinum { color:#a5f3fc; border-color:#67e8f9; }
+  .pill { font-size:11px; padding:2px 7px; border-radius:10px; background:#0b1220; color:var(--muted); }
+  .claim { background:#3b2f0b; border-color:#8a6d1b; color:#fde68a; font-size:12px; padding:4px 8px; margin-left:4px; }
+  .tag { font-size:11px; color:var(--muted); }
+  #toastLayer { position:fixed; top:16px; right:16px; width:310px; z-index:50; pointer-events:none; }
+  .toast { pointer-events:auto; background:linear-gradient(135deg,#1c2436,#141a28); border:1px solid #3b4a68; border-left:4px solid var(--gold); border-radius:10px; padding:10px 12px; margin-bottom:8px; box-shadow:0 8px 24px rgba(0,0,0,.45); transform:translateX(120%); opacity:0; transition:transform .35s cubic-bezier(.2,.8,.2,1), opacity .35s; position:relative; }
+  .toast.in { transform:translateX(0); opacity:1; }
+  .toast.out { transform:translateX(120%); opacity:0; }
+  .toast .tt { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--gold); }
+  .toast .tm { font-size:14px; font-weight:600; margin-top:2px; }
+  .toast .tx { position:absolute; top:6px; right:8px; background:none; border:none; color:var(--muted); padding:0 4px; }
+  .toast .tp { height:3px; background:var(--gold); margin-top:7px; border-radius:2px; opacity:.6; }
+  .filters { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+  .filters input, .filters select, textarea { background:#0b1220; color:var(--text); border:1px solid var(--border); border-radius:7px; padding:6px 8px; font-size:12px; }
+  textarea { width:100%; min-height:120px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11px; margin-top:6px; }
+  pre { white-space:pre-wrap; font-size:12px; color:var(--muted); margin-top:6px; }
+  .summary { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .summary div { background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:6px 10px; font-size:12px; }
+  .summary b { color:var(--gold); }
+  .row-btns { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .scope { margin-top:16px; font-size:12px; color:var(--muted); line-height:1.5; }
+  .ok { color:var(--ok); } .err { color:var(--err); }
+</style>
+</head>
+<body>
+<div id="toastLayer" aria-live="polite"></div>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span>MedalGrid Pro</span> — Live Achievement, Stats &amp; Toast Queue Playground</h1>
+      <div class="sub">Browser port of the zero-dependency Unity C# engine: typed stats, multi-tier milestones, secrets, prerequisite chains, deterministic toast queue, validator, Unity-identical JSON &amp; CSV.</div>
+    </div>
+    <div class="cta">
+      <a class="buy" id="ctaGumroad" href="https://wuyoung.gumroad.com/l/medalgrid-pro" target="_blank" rel="noopener">Get MedalGrid Pro — $6.99</a>
+      <a class="lite" id="ctaLite" href="https://junwen0521.github.io/medalgrid-pro-lite/" target="_blank" rel="noopener">Free Lite page</a>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div>
+      <div class="panel triggers">
+        <h2>Gameplay Triggers</h2>
+        <button data-trigger="enemy" id="btnEnemy">⚔ Defeat Enemy</button>
+        <button data-trigger="enemy10" id="btnEnemy10">⚔ Defeat 10 Enemies</button>
+        <button data-trigger="gold" id="btnGold">🪙 Collect Gold (+250)</button>
+        <button data-trigger="boss" id="btnBoss">👹 Defeat Boss</button>
+        <button data-trigger="nohit" id="btnNoHit">🛡 Boss No-Hit Clear</button>
+        <button data-trigger="streak" id="btnStreak">📅 Daily Streak +1</button>
+        <button data-trigger="break" id="btnBreak">💔 Break Streak</button>
+        <button data-trigger="speed" id="btnSpeed">⏱ Speedrun Finish</button>
+        <button data-trigger="die" id="btnDie">💀 Die</button>
+        <button data-trigger="combo" id="btnCombo">🔥 Combo x30</button>
+        <button data-trigger="chest" id="btnChest">📦 Open 5 Chests</button>
+        <button data-trigger="level" id="btnLevel">⬆ Level Up</button>
+        <button data-trigger="reset" id="btnReset">↺ Reset All</button>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <h2>Player Stats</h2>
+        <div id="statsList"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Achievements &amp; Milestones</h2>
+      <div class="summary" id="summary"></div>
+      <div class="filters">
+        <input id="searchBox" placeholder="Search achievements..." />
+        <select id="catFilter"><option value="">All categories</option></select>
+        <label class="tag"><input type="checkbox" id="hideUnlocked" /> Hide unlocked</label>
+      </div>
+      <div id="achList"></div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <h2>Toast Queue</h2>
+        <div class="tag" id="toastStatus"></div>
+        <div class="row-btns">
+          <button id="btnPause">Pause</button>
+          <button id="btnTick">Tick +1s</button>
+          <button id="btnCustomToast">Custom (priority 9)</button>
+          <label class="tag"><input type="checkbox" id="chkCoalesce" /> Coalesce</label>
+          <label class="tag"><input type="checkbox" id="chkAuto" checked /> Real-time</label>
+        </div>
+        <div id="toastQueueView" class="tag" style="margin-top:8px"></div>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <h2>Static Validator</h2>
+        <div class="row-btns">
+          <button id="btnValidate">Run Validator</button>
+          <button id="btnBreakDb">Inject Broken Copy</button>
+          <button id="btnRestoreDb">Restore Sample</button>
+        </div>
+        <pre id="validatorOut">Not run yet.</pre>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <h2>JSON / CSV I/O</h2>
+        <div class="row-btns">
+          <button id="btnExportSnap">Export Snapshot JSON</button>
+          <button id="btnImportSnap">Import Snapshot JSON</button>
+          <button id="btnExportDb">Export Database JSON</button>
+          <button id="btnExportCsv">Export CSV</button>
+          <button id="btnImportCsv">Import CSV</button>
+        </div>
+        <textarea id="jsonBox" placeholder="Snapshot or database JSON"></textarea>
+        <textarea id="csvStats" placeholder="Stats CSV"></textarea>
+        <textarea id="csvAch" placeholder="Achievements CSV"></textarea>
+        <pre id="ioStatus"></pre>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <h2>Event Log</h2>
+        <pre id="logOut" style="max-height:180px; overflow:auto"></pre>
+      </div>
+    </div>
+  </div>
+
+  <p class="scope"><b>Honest technical scope:</b> This playground mirrors the MedalGrid Pro C# engine logic in JavaScript for demonstration. The Unity package ships the pure-C# runtime (stats, achievements, tiers, toast queue, platform bridge interfaces, validator, JSON/CSV codecs), a 5-tab Editor Studio and an OnGUI demo. Toast visuals here are HTML/CSS; in Unity you render <code>ToastQueue.Visible</code> with your own uGUI / UI Toolkit / TextMeshPro prefabs. Platform SDK adapters (Steam, Google Play Games, Game Center) are copy-paste guides; no SDK is bundled.</p>
+</div>
+
+<script>
+(function () {
+'use strict';
+// ======================= Engine (JS port of MedalGrid Pro C#) =======================
+const MODES = ['Sum','Max','Min','Set','BoolFlag','Streak'];
+const OPS = { '>=': (a,b)=>a>=b, '>': (a,b)=>a>b, '<=': (a,b)=>a<=b, '<': (a,b)=>a<b, '==': (a,b)=>Math.abs(a-b)<=1e-9, '!=': (a,b)=>Math.abs(a-b)>1e-9 };
+const isUpper = op => op === '<=' || op === '<';
+const clamp01 = v => v < 0 ? 0 : (v > 1 ? 1 : v);
+
+function sampleDatabase() {
+  const S = (id, displayName, mode, category) => ({ id, displayName, mode, category, platformId: '' });
+  const A = (id, title, description, category, kind, points, rewardKey = '', rewardAmount = 0) => ({ id, title, description, category, kind, secret: false, hiddenTitle: '???', hiddenDescription: 'Hidden achievement', points, rewardKey, rewardAmount, combine: 'All', progressStatId: '', progressUsesBestStreak: false, platformId: '', toastPriority: 0, conditions: [], tiers: [], prerequisites: [] });
+  const C = (statId, op, value, useBestStreak = false) => ({ statId, op, value, useBestStreak });
+  const T = (tierId, title, target, points, rewardKey = '', rewardAmount = 0) => ({ tierId, title, target, points, rewardKey, rewardAmount });
+  const db = { formatVersion: '1.0.0', stats: [
+    S('enemies_defeated','Enemies Defeated','Sum','Combat'), S('gold_collected','Gold Collected','Sum','Economy'),
+    S('bosses_defeated','Bosses Defeated','Sum','Combat'), S('boss_no_hit','No-Hit Boss Clears','BoolFlag','Combat'),
+    S('daily_login_streak','Daily Login Streak','Streak','Dedication'), S('speedrun_best_seconds','Best Speedrun (s)','Min','Challenge'),
+    S('deaths','Deaths','Sum','Challenge'), S('max_combo','Max Combo','Max','Combat'),
+    S('chests_opened','Chests Opened','Sum','Exploration'), S('player_level','Player Level','Set','Progression')], achievements: [] };
+  const add = a => db.achievements.push(a);
+  let a;
+  a = A('first_blood','First Blood','Defeat your first enemy.','Combat','Single',5,'gold',25); a.conditions.push(C('enemies_defeated','>=',1)); add(a);
+  a = A('monster_slayer','Monster Slayer','Defeat enemies. Bronze 10 / Silver 50 / Gold 200.','Combat','Tiered',0); a.progressStatId = 'enemies_defeated';
+  a.tiers.push(T('bronze','Monster Slayer (Bronze)',10,10,'gold',50), T('silver','Monster Slayer (Silver)',50,20,'gold',150), T('gold','Monster Slayer (Gold)',200,40,'title_slayer',1)); add(a);
+  a = A('treasure_hunter','Treasure Hunter','Collect gold. Bronze 100 / Silver 1,000 / Gold 5,000 / Platinum 20,000.','Economy','Tiered',0); a.progressStatId = 'gold_collected';
+  a.tiers.push(T('bronze','Treasure Hunter (Bronze)',100,5,'gems',1), T('silver','Treasure Hunter (Silver)',1000,15,'gems',3), T('gold','Treasure Hunter (Gold)',5000,30,'gems',10), T('platinum','Treasure Hunter (Platinum)',20000,60,'skin_gold_armor',1)); add(a);
+  a = A('boss_slayer','Boss Slayer','Defeat 3 bosses.','Combat','Counter',25,'gold',300); a.conditions.push(C('bosses_defeated','>=',3)); add(a);
+  a = A('boss_legend','Boss Legend','Defeat 5 bosses after becoming a Boss Slayer.','Combat','Counter',40,'title_legend',1); a.conditions.push(C('bosses_defeated','>=',5)); a.prerequisites.push('boss_slayer'); add(a);
+  a = A('boss_myth','Myth of the Arena','Defeat 10 bosses after becoming a Boss Legend.','Combat','Single',80,'skin_myth',1); a.conditions.push(C('bosses_defeated','>=',10)); a.prerequisites.push('boss_legend'); add(a);
+  a = A('untouchable','Untouchable','Clear a boss without taking a hit.','Secret','Single',50,'gems',5); a.secret = true; a.conditions.push(C('boss_no_hit','==',1)); a.toastPriority = 10; add(a);
+  a = A('dedicated','Dedicated Adventurer','Log in on consecutive days. Best streak counts.','Dedication','Tiered',0); a.progressStatId = 'daily_login_streak'; a.progressUsesBestStreak = true;
+  a.tiers.push(T('bronze','Dedicated (Bronze)',3,5,'gold',30), T('silver','Dedicated (Silver)',7,15,'gold',100), T('gold','Dedicated (Gold)',30,50,'gems',20)); add(a);
+  a = A('speedrunner','Speedrunner','Finish a run in under 600 seconds.','Challenge','Single',30,'title_speed',1); a.conditions.push(C('speedrun_best_seconds','<',600)); add(a);
+  a = A('flawless_speedrun','Flawless Speedrun','Finish under 600 seconds with zero deaths.','Challenge','Single',60,'skin_ghost',1); a.conditions.push(C('speedrun_best_seconds','<',600), C('deaths','==',0)); a.prerequisites.push('speedrunner'); add(a);
+  a = A('combo_master','Combo Master','Reach a 25-hit combo.','Combat','Counter',20,'gold',120); a.conditions.push(C('max_combo','>=',25)); add(a);
+  a = A('explorer','Explorer','Open 20 chests.','Exploration','Counter',15,'gold',80); a.conditions.push(C('chests_opened','>=',20)); add(a);
+  a = A('veteran','Veteran','Reach player level 20.','Progression','Counter',20,'skill_point',1); a.conditions.push(C('player_level','>=',20)); add(a);
+  a = A('jack_of_all_trades','Jack of All Trades','Defeat 50 enemies OR collect 2,000 gold OR open 30 chests.','Progression','Single',25,'gold',200); a.combine = 'Any';
+  a.conditions.push(C('enemies_defeated','>=',50), C('gold_collected','>=',2000), C('chests_opened','>=',30)); add(a);
+  a = A('champion','Champion of the Realm','Unlock Boss Slayer, Veteran and Explorer.','Progression','Single',100,'crown',1); a.conditions.push(C('player_level','>=',1));
+  a.prerequisites.push('boss_slayer','veteran','explorer'); a.toastPriority = 20; add(a);
+  return db;
+}
+
+class StatTracker {
+  constructor(defs) { this.defs = new Map(); this.order = []; this.states = new Map(); this.listeners = []; this.bestListeners = []; (defs||[]).forEach(d => this.define(d)); }
+  define(d) { if (!d.id) throw new Error('empty id'); if (this.defs.has(d.id)) throw new Error('dup'); this.defs.set(d.id, d); this.order.push(d.id); this.states.set(d.id, { id: d.id, value: 0, hasValue: false, bestStreak: 0 }); }
+  has(id) { return this.defs.has(id); }
+  def(id) { const d = this.defs.get(id); if (!d) throw new Error("Unknown stat '" + id + "'."); return d; }
+  st(id) { const s = this.states.get(id); if (!s) throw new Error("Unknown stat '" + id + "'."); return s; }
+  mode(id) { return this.def(id).mode; }
+  get(id) { return this.st(id).value; }
+  hasValue(id) { return this.st(id).hasValue; }
+  best(id) { const s = this.st(id); return this.mode(id) === 'Streak' ? s.bestStreak : s.value; }
+  emit(id, o, n) { this.listeners.forEach(f => f(id, o, n)); }
+  setRaw(id, s, o, n) { s.value = n; if (o !== n) this.emit(id, o, n); }
+  report(id, amount = 1) {
+    const d = this.def(id), s = this.st(id);
+    if (!isFinite(amount)) throw new Error('non-finite');
+    const old = s.value; let next = old;
+    switch (d.mode) {
+      case 'Sum': next = old + amount; break;
+      case 'Max': next = s.hasValue ? Math.max(old, amount) : amount; break;
+      case 'Min': next = s.hasValue ? Math.min(old, amount) : amount; break;
+      case 'Set': next = amount; break;
+      case 'BoolFlag': next = ((s.hasValue && old !== 0) || amount !== 0) ? 1 : 0; break;
+      case 'Streak': if (amount <= 0) return old; next = old + amount; break;
+    }
+    s.hasValue = true; this.setRaw(id, s, old, next);
+    if (d.mode === 'Streak' && s.value > s.bestStreak) { const ob = s.bestStreak; s.bestStreak = s.value; this.bestListeners.forEach(f => f(id, ob, s.bestStreak)); }
+    return s.value;
+  }
+  setValue(id, v) { const s = this.st(id); const old = s.value; s.hasValue = true; this.setRaw(id, s, old, v); return s.value; }
+  incrementStreak(id, a = 1) { if (this.mode(id) !== 'Streak') throw new Error('not streak'); return this.report(id, a); }
+  resetStreak(id) { if (this.mode(id) !== 'Streak') throw new Error("Stat '" + id + "' is not a Streak stat."); const s = this.st(id); const old = s.value; s.hasValue = true; this.setRaw(id, s, old, 0); }
+  resetAll() { this.order.forEach(id => { const s = this.states.get(id); const old = s.value; s.value = 0; s.hasValue = false; s.bestStreak = 0; if (old !== 0) this.emit(id, old, 0); }); }
+  exportStates() { return this.order.map(id => Object.assign({}, this.states.get(id))); }
+  importStates(list) { let n = 0; (list||[]).forEach(s => { if (!s || !this.states.has(s.id)) return; const st = this.states.get(s.id); st.value = s.value; st.hasValue = s.hasValue; st.bestStreak = s.bestStreak; if (this.mode(s.id) === 'Streak' && st.value > st.bestStreak) st.bestStreak = st.value; n++; }); return n; }
+}
+
+const claimKey = t => t ? 'tier:' + t : '@self';
+
+class AchievementEngine {
+  constructor(stats, defs) {
+    this.stats = stats; this.order = []; this.map = new Map(); this.suppressBridge = false; this.evaluating = false;
+    this.onUnlocked = []; this.onTier = []; this.onProgress = []; this.bridgeLog = [];
+    (defs||[]).forEach(a => { if (!a || !a.id || this.map.has(a.id)) return; const rt = { def: a, unlocked: false, tiers: new Set(), claimed: new Set(), last: -1 }; this.map.set(a.id, rt); this.order.push(rt); });
+    stats.listeners.push(() => this.evaluateAll()); stats.bestListeners.push(() => this.evaluateAll());
+    this.evaluateAll();
+  }
+  rt(id) { const r = this.map.get(id); if (!r) throw new Error("Unknown achievement '" + id + "'."); return r; }
+  isUnlocked(id) { return this.rt(id).unlocked; }
+  prereqMet(id) { const r = this.rt(id); return (r.def.prerequisites||[]).every(p => !p || (this.map.has(p) && this.map.get(p).unlocked)); }
+  statValue(id, best) { if (!id || !this.stats.has(id)) return 0; return best ? this.stats.best(id) : this.stats.get(id); }
+  condMet(c) {
+    if (!c || !this.stats.has(c.statId)) return false;
+    const has = this.stats.hasValue(c.statId);
+    if (!has && (this.stats.mode(c.statId) === 'Min' || isUpper(c.op))) return false;
+    return OPS[c.op](this.statValue(c.statId, c.useBestStreak), c.value);
+  }
+  ruleMet(def) { const cs = def.conditions || []; if (!cs.length) return false; return def.combine === 'Any' ? cs.some(c => this.condMet(c)) : cs.every(c => this.condMet(c)); }
+  tierStat(def) { return def.progressStatId || ((def.conditions||[])[0] ? def.conditions[0].statId : ''); }
+  current(id) {
+    const def = this.rt(id).def;
+    if (def.kind === 'Tiered') return this.statValue(this.tierStat(def), def.progressUsesBestStreak);
+    if (def.kind === 'Counter') { const c = (def.conditions||[])[0]; return c ? this.statValue(c.statId, c.useBestStreak) : 0; }
+    return (def.conditions||[]).filter(c => this.condMet(c)).length;
+  }
+  target(id) {
+    const def = this.rt(id).def;
+    if (def.kind === 'Tiered') return Math.max(0, ...(def.tiers||[]).map(t => t.target));
+    if (def.kind === 'Counter') { const c = (def.conditions||[])[0]; return c ? c.value : 1; }
+    return (def.conditions||[]).length;
+  }
+  nextTierFraction(rt) {
+    const def = rt.def; let prev = 0; const cur = this.statValue(this.tierStat(def), def.progressUsesBestStreak);
+    for (const t of (def.tiers||[])) { if (!rt.tiers.has(t.tierId)) { const span = t.target - prev; if (span <= 0) return 0; return clamp01((cur - prev) / span); } prev = t.target; }
+    return 0;
+  }
+  progress01(id) {
+    const rt = this.rt(id), def = rt.def;
+    if (rt.unlocked) return 1;
+    if (def.kind === 'Tiered') { const n = (def.tiers||[]).length; if (!n) return 0; return Math.min(1, rt.tiers.size / n + this.nextTierFraction(rt) / n); }
+    if (def.kind === 'Counter') {
+      const c = (def.conditions||[])[0]; if (!c) return 0;
+      const cur = this.statValue(c.statId, c.useBestStreak); const has = this.stats.has(c.statId) && this.stats.hasValue(c.statId);
+      if (isUpper(c.op)) { if (!has || cur <= 0) return 0; return clamp01(c.value / cur); }
+      if (c.value <= 0) return cur > 0 ? 1 : 0;
+      return clamp01(cur / c.value);
+    }
+    const cs = def.conditions || []; if (!cs.length) return 0;
+    const met = cs.filter(c => this.condMet(c)).length;
+    if (def.combine === 'Any') return met > 0 ? 1 : 0;
+    return met / cs.length;
+  }
+  progress(id) {
+    const rt = this.rt(id), def = rt.def; const masked = def.secret && !rt.unlocked;
+    let highest = ''; (def.tiers||[]).forEach(t => { if (rt.tiers.has(t.tierId)) highest = t.tierId; });
+    return { id: def.id, title: masked ? def.hiddenTitle : def.title, description: masked ? def.hiddenDescription : def.description, masked, unlocked: rt.unlocked, prereq: this.prereqMet(id), current: this.current(id), target: this.target(id), p: this.progress01(id), tierCount: (def.tiers||[]).length, unlockedTiers: rt.tiers.size, highest };
+  }
+  evaluateAll() {
+    if (this.evaluating) return; this.evaluating = true;
+    try { let changed = true, guard = 0; while (changed && guard++ <= this.order.length + 1) { changed = false; for (const rt of this.order) if (this.evaluateOne(rt)) changed = true; } }
+    finally { this.evaluating = false; }
+  }
+  evaluateOne(rt) {
+    const def = rt.def; let anyNew = false;
+    if (!this.prereqMet(def.id)) return false;
+    const before = rt.last < 0 ? 0 : rt.last;
+    if (def.kind === 'Tiered') {
+      const tiers = def.tiers || [];
+      if (tiers.length) {
+        const ps = this.tierStat(def); const cur = this.statValue(ps, def.progressUsesBestStreak); const has = this.stats.has(ps) && this.stats.hasValue(ps);
+        for (const t of tiers) { if (!t.tierId || rt.tiers.has(t.tierId) || !has) continue; if (cur >= t.target) { rt.tiers.add(t.tierId); anyNew = true; this.onTier.forEach(f => f(def, t)); if (!this.suppressBridge) this.bridgeLog.push('progress:' + def.id); } }
+        if (tiers.every(t => !t.tierId || rt.tiers.has(t.tierId)) && !rt.unlocked) { rt.unlocked = true; anyNew = true; this.fire(def); }
+      }
+    } else if (!rt.unlocked && this.ruleMet(def)) { rt.unlocked = true; anyNew = true; this.fire(def); }
+    const after = this.progress01(def.id); rt.last = after;
+    if (Math.abs(after - before) > 1e-12) { this.onProgress.forEach(f => f(def, after)); if (!this.suppressBridge && def.kind !== 'Single') this.bridgeLog.push('progress:' + def.id); }
+    return anyNew;
+  }
+  fire(def) { this.onUnlocked.forEach(f => f(def)); if (!this.suppressBridge) this.bridgeLog.push('unlock:' + (def.platformId || def.id)); }
+  claimable(id, tier) {
+    const rt = this.map.get(id); if (!rt) return false; const def = rt.def;
+    if (tier) { if (!rt.tiers.has(tier)) return false; const t = (def.tiers||[]).find(x => x.tierId === tier); return !!t && !!t.rewardKey && !rt.claimed.has(claimKey(tier)); }
+    return rt.unlocked && !!def.rewardKey && !rt.claimed.has(claimKey(null));
+  }
+  tryClaim(id, tier) {
+    const rt = this.map.get(id); if (!rt) return null; const def = rt.def; let key, rk, amt;
+    if (tier) { const t = (def.tiers||[]).find(x => x.tierId === tier); if (!t || !rt.tiers.has(tier)) return null; key = claimKey(tier); rk = t.rewardKey; amt = t.rewardAmount; }
+    else { if (!rt.unlocked) return null; key = claimKey(null); rk = def.rewardKey; amt = def.rewardAmount; }
+    if (!rk || rt.claimed.has(key)) return null;
+    rt.claimed.add(key); return { achievementId: id, tierId: tier || '', rewardKey: rk, rewardAmount: amt };
+  }
+  claimableList() { const out = []; for (const rt of this.order) { if (this.claimable(rt.def.id)) out.push(rt.def.id); (rt.def.tiers||[]).forEach(t => { if (this.claimable(rt.def.id, t.tierId)) out.push(rt.def.id + ':' + t.tierId); }); } return out; }
+  summary() {
+    const s = { total: 0, unlocked: 0, pe: 0, pt: 0, tu: 0, tt: 0, cats: [] }; const cats = new Map();
+    for (const rt of this.order) {
+      const def = rt.def; const cat = def.category || 'General';
+      if (!cats.has(cat)) { const c = { category: cat, total: 0, unlocked: 0 }; cats.set(cat, c); s.cats.push(c); }
+      const c = cats.get(cat); let total = Math.max(0, def.points), earned = rt.unlocked ? Math.max(0, def.points) : 0;
+      if (def.kind === 'Tiered') (def.tiers||[]).forEach(t => { total += Math.max(0, t.points); if (rt.tiers.has(t.tierId)) earned += Math.max(0, t.points); s.tt++; if (rt.tiers.has(t.tierId)) s.tu++; });
+      s.total++; c.total++; if (rt.unlocked) { s.unlocked++; c.unlocked++; } s.pt += total; s.pe += earned;
+    }
+    s.pct = s.total ? 100 * s.unlocked / s.total : 0; s.claimable = this.claimableList().length; return s;
+  }
+  exportSnapshot() {
+    const snap = { formatVersion: '1.0.0', stats: this.stats.exportStates(), achievements: [] };
+    for (const rt of this.order) { const tiers = (rt.def.tiers||[]).filter(t => rt.tiers.has(t.tierId)).map(t => t.tierId); snap.achievements.push({ id: rt.def.id, unlocked: rt.unlocked, unlockedTiers: tiers, claimedRewards: Array.from(rt.claimed).sort() }); }
+    return snap;
+  }
+  importSnapshot(snap) {
+    this.suppressBridge = true;
+    try {
+      this.stats.importStates(snap.stats);
+      this.order.forEach(rt => { rt.unlocked = false; rt.tiers.clear(); rt.claimed.clear(); });
+      (snap.achievements||[]).forEach(st => { const rt = st && this.map.get(st.id); if (!rt) return; rt.unlocked = !!st.unlocked; (st.unlockedTiers||[]).forEach(tid => { if ((rt.def.tiers||[]).some(t => t.tierId === tid)) rt.tiers.add(tid); }); (st.claimedRewards||[]).forEach(c => { if (c) rt.claimed.add(c); }); });
+    } finally { this.suppressBridge = false; }
+    this.evaluateAll();
+  }
+  resetAchievements() { this.order.forEach(rt => { rt.unlocked = false; rt.tiers.clear(); rt.claimed.clear(); rt.last = -1; }); }
+}
+
+class ToastQueue {
+  constructor() { this.pending = []; this.visible = []; this.nextId = 1; this.seq = 0; this.cooldownRemaining = 0; this.maxVisible = 3; this.displayDuration = 3.5; this.cooldown = 0.4; this.coalesceEnabled = false; this.paused = false; this.onShown = []; this.onDismissed = []; }
+  enqueue(req) {
+    if (this.coalesceEnabled && req.coalesceKey) { const p = this.pending.find(x => x.coalesceKey === req.coalesceKey); if (p) { p.count++; p.priority = Math.max(p.priority, req.priority || 0); let b = req.message != null ? req.message : p.message; const i = b.lastIndexOf(' (x'); if (i > 0 && b.endsWith(')')) b = b.slice(0, i); p.message = b + ' (x' + p.count + ')'; this.sort(); return p; } }
+    const it = { id: this.nextId++, title: req.title || '', message: req.message || '', priority: req.priority || 0, duration: req.duration > 0 ? req.duration : this.displayDuration, elapsed: 0, coalesceKey: req.coalesceKey || '', count: 1, seq: this.seq++ };
+    this.pending.push(it); this.sort(); return it;
+  }
+  sort() { this.pending.sort((a, b) => b.priority - a.priority || a.seq - b.seq); }
+  tick(dt) {
+    if (this.paused) return; if (!isFinite(dt) || dt < 0) dt = 0;
+    for (let i = this.visible.length - 1; i >= 0; i--) { const v = this.visible[i]; v.elapsed += dt; if (v.elapsed >= v.duration) { this.visible.splice(i, 1); this.onDismissed.forEach(f => f(v)); } }
+    if (this.cooldownRemaining > 0) this.cooldownRemaining = Math.max(0, this.cooldownRemaining - dt);
+    if (this.pending.length && this.visible.length < Math.max(1, this.maxVisible) && this.cooldownRemaining <= 0) { const n = this.pending.shift(); n.elapsed = 0; this.visible.push(n); this.cooldownRemaining = Math.max(0, this.cooldown); this.onShown.forEach(f => f(n)); }
+  }
+  dismiss(id) { const i = this.visible.findIndex(v => v.id === id); if (i < 0) return false; const v = this.visible.splice(i, 1)[0]; this.onDismissed.forEach(f => f(v)); return true; }
+  clear() { const c = this.visible.splice(0); c.forEach(v => this.onDismissed.forEach(f => f(v))); this.pending = []; this.cooldownRemaining = 0; }
+}
+
+// ---------- Validator ----------
+function validate(db) {
+  const issues = []; const E = (code, id, msg) => issues.push({ sev: 'ERROR', code, id, msg }); const W = (code, id, msg) => issues.push({ sev: 'WARNING', code, id, msg });
+  const statIds = new Set();
+  (db.stats||[]).forEach((s, i) => { if (!s.id || !s.id.trim()) return E('STAT_EMPTY_ID', '#' + i, 'Stat id is empty.'); if (statIds.has(s.id)) E('STAT_DUPLICATE_ID', s.id, 'Duplicate stat id.'); statIds.add(s.id); if (!s.displayName || !s.displayName.trim()) W('STAT_EMPTY_NAME', s.id, 'Stat display name is empty.'); });
+  const achIds = new Set(); const byId = new Map();
+  (db.achievements||[]).forEach((a, i) => { if (!a.id || !a.id.trim()) return E('ACH_EMPTY_ID', '#' + i, 'Achievement id is empty.'); if (achIds.has(a.id)) E('ACH_DUPLICATE_ID', a.id, 'Duplicate achievement id.'); else byId.set(a.id, a); achIds.add(a.id); });
+  (db.achievements||[]).forEach(a => {
+    if (!a.id || !a.id.trim()) return;
+    if (!a.title || !a.title.trim()) E('ACH_EMPTY_TITLE', a.id, 'Achievement title is empty.');
+    if (a.points < 0) E('ACH_NEGATIVE_POINTS', a.id, 'Points must not be negative.');
+    const cs = a.conditions || [];
+    if (a.kind !== 'Tiered' && !cs.length) E('ACH_NO_CONDITIONS', a.id, 'Achievement has no conditions and can never unlock.');
+    cs.forEach((c, i) => { if (!c.statId || !statIds.has(c.statId)) E('COND_MISSING_STAT', a.id, 'Condition ' + i + " references unknown stat '" + c.statId + "'."); });
+    if (a.kind === 'Tiered') {
+      const ps = a.progressStatId || (cs[0] ? cs[0].statId : '');
+      if (!ps || !statIds.has(ps)) E('TIER_MISSING_STAT', a.id, "Tiered achievement references unknown progress stat '" + ps + "'.");
+      const tiers = a.tiers || []; if (!tiers.length) E('TIER_NONE', a.id, 'Tiered achievement has no tiers.');
+      const tids = new Set(); let prev = -Infinity;
+      tiers.forEach((t, i) => {
+        if (!t.tierId) E('TIER_EMPTY_ID', a.id, 'Tier ' + i + ' id is empty.'); else if (tids.has(t.tierId)) E('TIER_DUPLICATE_ID', a.id, "Duplicate tier id '" + t.tierId + "'."); tids.add(t.tierId);
+        if (!t.title || !t.title.trim()) E('TIER_EMPTY_TITLE', a.id, "Tier '" + t.tierId + "' title is empty.");
+        if (!(t.target > 0) || !isFinite(t.target)) E('TIER_INVALID_TARGET', a.id, "Tier '" + t.tierId + "' target must be > 0.");
+        else if (t.target <= prev) E('TIER_NOT_ASCENDING', a.id, "Tier '" + t.tierId + "' target " + t.target + ' is not greater than previous tier target ' + prev + '.');
+        if (t.target > 0) prev = t.target;
+        if (t.points < 0) E('TIER_NEGATIVE_POINTS', a.id, "Tier '" + t.tierId + "' points must not be negative.");
+      });
+    }
+    const seen = new Set();
+    (a.prerequisites||[]).forEach(p => { if (!p || !p.trim()) return; if (p === a.id) E('PREREQ_SELF', a.id, 'Achievement lists itself as a prerequisite.'); else if (!achIds.has(p)) E('PREREQ_UNKNOWN', a.id, "Unknown prerequisite '" + p + "'."); if (seen.has(p)) W('PREREQ_DUPLICATE', a.id, "Prerequisite '" + p + "' listed twice."); seen.add(p); });
+  });
+  const color = new Map(); const reported = new Set();
+  const dfs = (id, stack) => {
+    color.set(id, 1); stack.push(id);
+    for (const p of (byId.get(id).prerequisites || [])) {
+      if (!p || !byId.has(p)) continue; const c = color.get(p) || 0;
+      if (c === 1) { const cyc = stack.slice(stack.indexOf(p)); cyc.push(p); const norm = cyc.slice().sort().join(','); if (!reported.has(norm)) { reported.add(norm); E('PREREQ_CYCLE', p, 'Circular prerequisite chain: ' + cyc.join(' -> ') + '.'); } }
+      else if (c === 0) dfs(p, stack);
+    }
+    stack.pop(); color.set(id, 2);
+  };
+  for (const id of byId.keys()) if (!color.has(id)) dfs(id, []);
+  return issues;
+}
+function formatReport(issues) { if (!issues.length) return 'OK: no issues found.'; const e = issues.filter(i => i.sev === 'ERROR').length, w = issues.filter(i => i.sev === 'WARNING').length; return issues.length + ' issue(s): ' + e + ' error(s), ' + w + ' warning(s)\n' + issues.map(i => '[' + i.sev + '] ' + i.code + ' (' + i.id + '): ' + i.msg).join('\n') + '\n'; }
+
+// ---------- JSON writer matching the C# codec (2-space pretty, compact option, "R" numbers) ----------
+function jstr(s) { return JSON.stringify(String(s)).replace(/[\u007f-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')); }
+function jnum(v) { if (!isFinite(v)) return '0'; return String(v); }
+class JW {
+  constructor(pretty) { this.p = pretty; this.out = ''; this.stack = []; this.expectVal = false; }
+  before() { if (this.expectVal) { this.expectVal = false; return; } if (this.stack.length) { const top = this.stack.length - 1; if (this.stack[top]) this.out += ','; this.stack[top] = true; if (this.p) { this.out += '\n'; this.indent(); } } }
+  indent() { this.out += '  '.repeat(this.stack.length); }
+  beginObject() { this.before(); this.out += '{'; this.stack.push(false); }
+  endObject() { const had = this.stack.pop(); if (this.p && had) { this.out += '\n'; this.indent(); } this.out += '}'; }
+  beginArray() { this.before(); this.out += '['; this.stack.push(false); }
+  endArray() { const had = this.stack.pop(); if (this.p && had) { this.out += '\n'; this.indent(); } this.out += ']'; }
+  name(n) { this.before(); this.out += jstr(n) + (this.p ? ': ' : ':'); this.expectVal = true; }
+  str(n, v) { this.name(n); this.before(); this.out += v == null ? 'null' : jstr(v); }
+  strVal(v) { this.before(); this.out += v == null ? 'null' : jstr(v); }
+  int(n, v) { this.name(n); this.before(); this.out += String(Math.trunc(v)); }
+  num(n, v) { this.name(n); this.before(); this.out += jnum(v); }
+  bool(n, v) { this.name(n); this.before(); this.out += v ? 'true' : 'false'; }
+}
+function serializeDatabase(db, pretty = true) {
+  const w = new JW(pretty); w.beginObject(); w.str('formatVersion', db.formatVersion || '1.0.0');
+  w.name('stats'); w.beginArray();
+  (db.stats||[]).forEach(s => { w.beginObject(); w.str('id', s.id); w.str('displayName', s.displayName); w.str('mode', s.mode); w.str('category', s.category); w.str('platformId', s.platformId || ''); w.endObject(); });
+  w.endArray(); w.name('achievements'); w.beginArray();
+  (db.achievements||[]).forEach(a => {
+    w.beginObject(); w.str('id', a.id); w.str('title', a.title); w.str('description', a.description); w.str('category', a.category); w.str('kind', a.kind);
+    w.bool('secret', !!a.secret); w.str('hiddenTitle', a.hiddenTitle); w.str('hiddenDescription', a.hiddenDescription); w.int('points', a.points);
+    w.str('rewardKey', a.rewardKey || ''); w.num('rewardAmount', a.rewardAmount || 0); w.str('combine', a.combine); w.str('progressStatId', a.progressStatId || '');
+    w.bool('progressUsesBestStreak', !!a.progressUsesBestStreak); w.str('platformId', a.platformId || ''); w.int('toastPriority', a.toastPriority || 0);
+    w.name('conditions'); w.beginArray(); (a.conditions||[]).forEach(c => { w.beginObject(); w.str('statId', c.statId); w.str('op', c.op); w.num('value', c.value); w.bool('useBestStreak', !!c.useBestStreak); w.endObject(); }); w.endArray();
+    w.name('tiers'); w.beginArray(); (a.tiers||[]).forEach(t => { w.beginObject(); w.str('tierId', t.tierId); w.str('title', t.title); w.num('target', t.target); w.int('points', t.points); w.str('rewardKey', t.rewardKey || ''); w.num('rewardAmount', t.rewardAmount || 0); w.endObject(); }); w.endArray();
+    w.name('prerequisites'); w.beginArray(); (a.prerequisites||[]).forEach(p => w.strVal(p)); w.endArray();
+    w.endObject();
+  });
+  w.endArray(); w.endObject(); return w.out;
+}
+function serializeSnapshot(s, pretty = true) {
+  const w = new JW(pretty); w.beginObject(); w.str('formatVersion', s.formatVersion || '1.0.0');
+  w.name('stats'); w.beginArray(); (s.stats||[]).forEach(x => { w.beginObject(); w.str('id', x.id); w.num('value', x.value); w.bool('hasValue', !!x.hasValue); w.num('bestStreak', x.bestStreak || 0); w.endObject(); }); w.endArray();
+  w.name('achievements'); w.beginArray(); (s.achievements||[]).forEach(a => { w.beginObject(); w.str('id', a.id); w.bool('unlocked', !!a.unlocked); w.name('unlockedTiers'); w.beginArray(); (a.unlockedTiers||[]).forEach(t => w.strVal(t)); w.endArray(); w.name('claimedRewards'); w.beginArray(); (a.claimedRewards||[]).forEach(c => w.strVal(c)); w.endArray(); w.endObject(); }); w.endArray();
+  w.endObject(); return w.out;
+}
+
+// ---------- CSV (RFC 4180) ----------
+function csvEsc(s) { s = s == null ? '' : String(s); const q = /[,"\r\n]/.test(s) || (s.length && (s[0] === ' ' || s[s.length - 1] === ' ')); return q ? '"' + s.replace(/"/g, '""') + '"' : s; }
+const STATS_HDR = 'id,displayName,mode,category,platformId';
+const ACH_HDR = 'id,title,description,category,kind,secret,points,rewardKey,rewardAmount,combine,progressStatId,progressUsesBestStreak,conditions,tiers,prerequisites,platformId,hiddenTitle,hiddenDescription,toastPriority';
+function exportStatsCsv(db) { return STATS_HDR + '\r\n' + db.stats.map(s => [s.id, s.displayName, s.mode, s.category, s.platformId || ''].map(csvEsc).join(',')).join('\r\n') + '\r\n'; }
+function exportAchCsv(db) {
+  return ACH_HDR + '\r\n' + db.achievements.map(a => {
+    const conds = (a.conditions||[]).map(c => c.statId + ' ' + c.op + ' ' + jnum(c.value) + (c.useBestStreak ? ' best' : '')).join(';');
+    const tiers = (a.tiers||[]).map(t => [t.tierId, t.title, jnum(t.target), t.points, t.rewardKey || '', jnum(t.rewardAmount || 0)].join('|')).join(';');
+    return [a.id, a.title, a.description, a.category, a.kind, a.secret ? 'true' : 'false', a.points, a.rewardKey || '', jnum(a.rewardAmount || 0), a.combine, a.progressStatId || '', a.progressUsesBestStreak ? 'true' : 'false', conds, tiers, (a.prerequisites||[]).join(';'), a.platformId || '', a.hiddenTitle, a.hiddenDescription, a.toastPriority || 0].map(csvEsc).join(',');
+  }).join('\r\n') + '\r\n';
+}
+function parseCsv(csv) {
+  const rows = []; if (!csv) return rows; if (csv[0] === '\uFEFF') csv = csv.slice(1);
+  let row = [], field = '', inQ = false, fq = false, any = false;
+  for (let i = 0; i < csv.length; i++) {
+    const c = csv[i];
+    if (inQ) { if (c === '"') { if (csv[i + 1] === '"') { field += '"'; i++; } else inQ = false; } else field += c; continue; }
+    if (c === '"' && field === '' && !fq) { inQ = true; fq = true; any = true; }
+    else if (c === ',') { row.push(field); field = ''; fq = false; any = true; }
+    else if (c === '\r' || c === '\n') { if (c === '\r' && csv[i + 1] === '\n') i++; row.push(field); field = ''; fq = false; rows.push(row); row = []; any = false; }
+    else { field += c; any = true; }
+  }
+  if (inQ) throw new Error('Unterminated quoted CSV field.');
+  if (any || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+function tableOf(rows) { if (!rows.length) return []; const h = {}; rows[0].forEach((k, i) => { k = k.trim().toLowerCase(); if (!(k in h)) h[k] = i; }); return rows.slice(1).filter(r => !(r.length === 1 && !r[0].trim())).map(r => k => { const i = h[k.toLowerCase()]; return i != null && i < r.length ? r[i] : ''; }); }
+const pb = s => ['true','1','yes'].includes(String(s).trim().toLowerCase());
+function importStatsCsv(csv) { return tableOf(parseCsv(csv)).map(f => ({ id: f('id').trim(), displayName: f('displayName'), mode: MODES.find(m => m.toLowerCase() === f('mode').trim().toLowerCase()) || 'Sum', category: f('category') || 'General', platformId: f('platformId') })); }
+function importAchCsv(csv) {
+  return tableOf(parseCsv(csv)).map(f => {
+    const a = { id: f('id').trim(), title: f('title'), description: f('description'), category: f('category') || 'General', kind: ['Single','Counter','Tiered'].find(k => k.toLowerCase() === f('kind').trim().toLowerCase()) || 'Single', secret: pb(f('secret')), hiddenTitle: f('hiddenTitle') || '???', hiddenDescription: f('hiddenDescription') || 'Hidden achievement', points: parseInt(f('points') || '10', 10), rewardKey: f('rewardKey'), rewardAmount: parseFloat(f('rewardAmount') || '0'), combine: f('combine').trim().toLowerCase() === 'any' ? 'Any' : 'All', progressStatId: f('progressStatId').trim(), progressUsesBestStreak: pb(f('progressUsesBestStreak')), platformId: f('platformId'), toastPriority: parseInt(f('toastPriority') || '0', 10), conditions: [], tiers: [], prerequisites: [] };
+    f('conditions').split(';').forEach(p => { p = p.trim(); if (!p) return; const t = p.split(/\s+/); if (t.length < 3 || !OPS[t[1]]) throw new Error("Bad condition '" + p + "'"); a.conditions.push({ statId: t[0], op: t[1], value: parseFloat(t[2]), useBestStreak: (t[3] || '').toLowerCase() === 'best' }); });
+    f('tiers').split(';').forEach(p => { p = p.trim(); if (!p) return; const t = p.split('|'); if (t.length < 3) throw new Error("Bad tier '" + p + "'"); a.tiers.push({ tierId: t[0].trim(), title: t[1], target: parseFloat(t[2]), points: parseInt(t[3] || '0', 10), rewardKey: t[4] || '', rewardAmount: parseFloat(t[5] || '0') }); });
+    f('prerequisites').split(';').forEach(p => { if (p.trim()) a.prerequisites.push(p.trim()); });
+    return a;
+  });
+}
+
+// ======================= UI =======================
+const $ = id => document.getElementById(id);
+let db, stats, engine, toasts, validatorDb;
+const log = [];
+function addLog(s) { log.push(s); if (log.length > 80) log.shift(); $('logOut').textContent = log.slice().reverse().join('\n'); }
+
+function build(database) {
+  db = database;
+  stats = new StatTracker(db.stats);
+  engine = new AchievementEngine(stats, db.achievements);
+  toasts = new ToastQueue();
+  toasts.coalesceEnabled = $('chkCoalesce').checked;
+  engine.onUnlocked.push(d => { toasts.enqueue({ title: d.secret ? 'Secret Achievement Unlocked' : 'Achievement Unlocked', message: d.title, priority: 5 + (d.toastPriority || 0) }); addLog('Unlocked: ' + d.title); });
+  engine.onTier.push((d, t) => { toasts.enqueue({ title: 'Milestone Reached', message: t.title, priority: 3 + (d.toastPriority || 0), coalesceKey: 'tier' }); addLog('Tier: ' + t.title); });
+  stats.listeners.push((id, o, n) => addLog('Stat ' + id + ': ' + fmt(o) + ' -> ' + fmt(n)));
+  const cats = Array.from(new Set(db.achievements.map(a => a.category)));
+  $('catFilter').innerHTML = '<option value="">All categories</option>' + cats.map(c => '<option>' + esc(c) + '</option>').join('');
+}
+const fmt = v => (Math.round(v * 100) / 100).toString();
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function render() {
+  $('statsList').innerHTML = stats.order.map(id => { const d = stats.def(id); const v = stats.hasValue(id) ? fmt(stats.get(id)) : '–'; const b = d.mode === 'Streak' ? ' <small>best ' + fmt(stats.best(id)) + '</small>' : ''; return '<div class="stat" data-stat="' + id + '"><span>' + esc(d.displayName) + ' <small>[' + d.mode + ']</small></span><b>' + v + b + '</b></div>'; }).join('');
+  const s = engine.summary();
+  $('summary').innerHTML = '<div>Unlocked <b id="sumUnlocked">' + s.unlocked + ' / ' + s.total + '</b> (' + s.pct.toFixed(1) + '%)</div><div>Points <b>' + s.pe + ' / ' + s.pt + '</b></div><div>Tiers <b id="sumTiers">' + s.tu + ' / ' + s.tt + '</b></div><div>Claimable <b id="sumClaimable">' + s.claimable + '</b></div>' + s.cats.map(c => '<div>' + esc(c.category) + ' ' + c.unlocked + '/' + c.total + '</div>').join('');
+  const q = $('searchBox').value.toLowerCase(), cat = $('catFilter').value, hide = $('hideUnlocked').checked;
+  $('achList').innerHTML = engine.order.map(rt => rt.def).filter(d => (!q || (d.title + ' ' + d.id + ' ' + d.description).toLowerCase().includes(q)) && (!cat || d.category === cat)).map(d => {
+    const p = engine.progress(d.id); if (hide && p.unlocked) return '';
+    const rt = engine.rt(d.id);
+    let tiers = '';
+    if (d.kind === 'Tiered') tiers = '<div class="tiers">' + d.tiers.map(t => '<span class="tier ' + t.tierId + (rt.tiers.has(t.tierId) ? ' on' : '') + '">' + esc(t.tierId) + ' ≥ ' + fmt(t.target) + '</span>').join('') + '</div>';
+    let claims = '';
+    if (engine.claimable(d.id)) claims += '<button class="claim" data-claim="' + d.id + '">Claim ' + fmt(d.rewardAmount) + ' ' + esc(d.rewardKey) + '</button>';
+    if (d.kind === 'Tiered') d.tiers.forEach(t => { if (engine.claimable(d.id, t.tierId)) claims += '<button class="claim" data-claim="' + d.id + '" data-tier="' + t.tierId + '">Claim ' + t.tierId + '</button>'; });
+    const flags = (p.unlocked ? '<span class="pill ok">Unlocked</span>' : '') + (!p.prereq ? '<span class="pill">🔒 requires ' + esc(d.prerequisites.join(', ')) + '</span>' : '') + (d.secret ? '<span class="pill">secret</span>' : '');
+    return '<div class="ach' + (p.unlocked ? ' unlocked' : '') + '" data-ach="' + d.id + '" data-progress="' + p.p.toFixed(4) + '"><div class="row"><span class="t">' + esc(p.title) + '</span><span>' + flags + claims + '</span></div><div class="d">' + esc(p.description) + '</div><div class="bar"><i style="width:' + (p.p * 100).toFixed(1) + '%"></i></div><div class="tag" style="margin-top:3px">' + esc(d.kind) + ' · ' + Math.round(p.p * 100) + '%' + (d.kind !== 'Single' ? ' · ' + fmt(p.current) + ' / ' + fmt(p.target) : '') + (d.kind === 'Tiered' ? ' · tiers ' + p.unlockedTiers + '/' + p.tierCount : '') + '</div>' + tiers + '</div>';
+  }).join('');
+  $('toastStatus').textContent = 'visible ' + toasts.visible.length + ' · pending ' + toasts.pending.length + (toasts.paused ? ' · paused' : '');
+  $('toastQueueView').innerHTML = toasts.visible.map(v => '▶ ' + esc(v.title) + ': ' + esc(v.message) + ' (' + Math.max(0, v.duration - v.elapsed).toFixed(1) + 's)').concat(toasts.pending.map(p => '… queued [p' + p.priority + '] ' + esc(p.message))).join('<br>');
+  $('btnPause').textContent = toasts.paused ? 'Resume' : 'Pause';
+  renderToastLayer();
+}
+
+const toastEls = new Map();
+function renderToastLayer() {
+  const layer = $('toastLayer');
+  const ids = new Set(toasts.visible.map(v => v.id));
+  for (const [id, el] of toastEls) if (!ids.has(id)) { el.classList.remove('in'); el.classList.add('out'); setTimeout(() => el.remove(), 380); toastEls.delete(id); }
+  toasts.visible.forEach(v => {
+    let el = toastEls.get(v.id);
+    if (!el) { el = document.createElement('div'); el.className = 'toast'; el.dataset.toastId = v.id; el.innerHTML = '<button class="tx" aria-label="dismiss">×</button><div class="tt"></div><div class="tm"></div><div class="tp"></div>'; el.querySelector('.tx').onclick = () => { toasts.dismiss(v.id); render(); }; layer.appendChild(el); toastEls.set(v.id, el); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in'))); }
+    el.querySelector('.tt').textContent = v.title; el.querySelector('.tm').textContent = v.message;
+    el.querySelector('.tp').style.width = (100 * (1 - Math.min(1, v.elapsed / v.duration))).toFixed(1) + '%';
+  });
+}
+
+const triggers = {
+  enemy: () => stats.report('enemies_defeated', 1), enemy10: () => stats.report('enemies_defeated', 10), gold: () => stats.report('gold_collected', 250),
+  boss: () => stats.report('bosses_defeated', 1), nohit: () => { stats.report('boss_no_hit', 1); stats.report('bosses_defeated', 1); },
+  streak: () => stats.report('daily_login_streak', 1), break: () => stats.resetStreak('daily_login_streak'),
+  speed: () => { const t = [720, 540, 480][Math.floor(Math.random() * 3)]; stats.report('speedrun_best_seconds', t); addLog('Speedrun finished in ' + t + 's'); },
+  die: () => stats.report('deaths', 1), combo: () => stats.report('max_combo', 30), chest: () => stats.report('chests_opened', 5),
+  level: () => stats.report('player_level', stats.get('player_level') + 1),
+  reset: () => { stats.resetAll(); engine.resetAchievements(); engine.evaluateAll(); toasts.clear(); log.length = 0; addLog('Reset'); }
+};
+document.querySelectorAll('[data-trigger]').forEach(b => b.onclick = () => { triggers[b.dataset.trigger](); render(); });
+$('achList').addEventListener('click', e => { const b = e.target.closest('[data-claim]'); if (!b) return; const g = engine.tryClaim(b.dataset.claim, b.dataset.tier || null); if (g) { addLog('Claimed ' + g.rewardAmount + ' ' + g.rewardKey); toasts.enqueue({ title: 'Reward Claimed', message: '+' + g.rewardAmount + ' ' + g.rewardKey, priority: 1 }); } render(); });
+['searchBox','catFilter','hideUnlocked'].forEach(id => $(id).addEventListener('input', render));
+$('btnPause').onclick = () => { toasts.paused = !toasts.paused; render(); };
+$('btnTick').onclick = () => { toasts.tick(1); render(); };
+$('btnCustomToast').onclick = () => { toasts.enqueue({ title: 'Custom', message: 'Hello from the playground', priority: 9, coalesceKey: 'custom' }); render(); };
+$('chkCoalesce').onchange = () => { toasts.coalesceEnabled = $('chkCoalesce').checked; };
+$('btnValidate').onclick = () => { const issues = validate(validatorDb); $('validatorOut').textContent = formatReport(issues); $('validatorOut').className = issues.some(i => i.sev === 'ERROR') ? 'err' : 'ok'; };
+$('btnBreakDb').onclick = () => { const b = JSON.parse(JSON.stringify(db)); b.stats.push(Object.assign({}, b.stats[1])); b.achievements[0].conditions[0].statId = 'ghost_stat'; b.achievements[4].prerequisites = ['no_such_achievement', 'boss_slayer']; b.achievements[3].prerequisites = ['boss_myth']; b.achievements[1].tiers[1].target = 5; b.achievements[2].tiers[0].target = 0; b.achievements[5].points = -3; b.achievements[6].title = ''; validatorDb = b; $('validatorOut').textContent = 'Broken copy loaded (duplicate stat, missing stat ref, unknown prerequisite, cycle, non-ascending tier, tier target 0, negative points, empty title). Click Run Validator.'; };
+$('btnRestoreDb').onclick = () => { validatorDb = db; $('validatorOut').textContent = 'Sample database restored.'; };
+$('btnExportSnap').onclick = () => { $('jsonBox').value = serializeSnapshot(engine.exportSnapshot()); $('ioStatus').textContent = 'Snapshot exported.'; };
+$('btnImportSnap').onclick = () => { try { const o = JSON.parse($('jsonBox').value); if (!o || !Array.isArray(o.stats)) throw new Error('Not a snapshot'); engine.importSnapshot(o); $('ioStatus').textContent = 'Snapshot imported (unknown ids ignored, new achievements kept).'; } catch (e) { $('ioStatus').textContent = 'Import failed: ' + e.message; } render(); };
+$('btnExportDb').onclick = () => { $('jsonBox').value = serializeDatabase(db); $('ioStatus').textContent = 'Database JSON exported.'; };
+$('btnExportCsv').onclick = () => { $('csvStats').value = exportStatsCsv(db); $('csvAch').value = exportAchCsv(db); $('ioStatus').textContent = 'CSV exported.'; };
+$('btnImportCsv').onclick = () => { try { const nd = { formatVersion: '1.0.0', stats: importStatsCsv($('csvStats').value), achievements: importAchCsv($('csvAch').value) }; build(nd); validatorDb = nd; $('ioStatus').textContent = 'CSV imported: ' + nd.stats.length + ' stats, ' + nd.achievements.length + ' achievements.'; } catch (e) { $('ioStatus').textContent = 'CSV import failed: ' + e.message; } render(); };
+
+build(sampleDatabase()); validatorDb = db;
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.25, (now - last) / 1000); last = now; if ($('chkAuto').checked) { toasts.tick(dt); renderToastLayer(); $('toastStatus').textContent = 'visible ' + toasts.visible.length + ' · pending ' + toasts.pending.length + (toasts.paused ? ' · paused' : ''); } requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+render();
+
+window.MedalGridPlayground = { get stats() { return stats; }, get engine() { return engine; }, get toasts() { return toasts; }, get db() { return db; }, render, serializeDatabase, serializeSnapshot, exportStatsCsv, exportAchCsv, validate, importStatsCsv, importAchCsv, triggers };
+})();
+</script>
+</body>
+</html>
